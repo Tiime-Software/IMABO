@@ -74,6 +74,10 @@ RESULT_DIR = Path(__file__).parent.parent / "results" / "hpo_finite_arm_distribu
 RESULT_DIR.mkdir(exist_ok=True)
 
 BETA = 0.5
+# UCB-AIR's beta is the tail index of the reservoir, not the exponent BETA of
+# IMOSS's schedule. With mu_star_is_one=True (the default), 0.5 gives
+# K(t) = ceil(t**(1/3)): the setting of the published runs. Tail index 1 gives sqrt(t).
+UCB_AIR_TAIL_INDEX = 0.5
 N_SHADOW = 10
 N_JOBS = 8
 
@@ -202,7 +206,7 @@ def build_optimizer(
         return UCBAIR(
             search_space=search_space,
             seed=seed,
-            beta=BETA,
+            beta=UCB_AIR_TAIL_INDEX,
         )
 
 

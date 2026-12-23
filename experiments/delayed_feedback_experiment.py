@@ -65,6 +65,10 @@ SEVERITY_RESULT_DIR = (
 SEVERITY_RESULT_DIR.mkdir(parents=True, exist_ok=True)
 
 BETA = 0.5
+# UCB-AIR's beta is the tail index of the reservoir, not the exponent BETA of
+# IMOSS's schedule. With mu_star_is_one=True (the default), 0.5 gives
+# K(t) = ceil(t**(1/3)): the setting of the published runs. Tail index 1 gives sqrt(t).
+UCB_AIR_TAIL_INDEX = 0.5
 # Patience window is set PER BENCHMARK as a shared quantile of each benchmark's
 # own delay distribution (see simulator.patience_for_quantile). At quantile q, exactly (1 - q) of *observed* feedback is
 # cut by the window in every benchmark, isolating the Bernoulli (never-arrives)
@@ -177,7 +181,7 @@ def build_optimizer(algorithm: Algorithm, search_space: dict, seed: int):
             seed=seed,
         )
     elif algorithm == Algorithm.UCB_AIR:
-        return UCBAIR(search_space=search_space, seed=seed, beta=BETA)
+        return UCBAIR(search_space=search_space, seed=seed, beta=UCB_AIR_TAIL_INDEX)
 
 
 def run_single_experiment(
