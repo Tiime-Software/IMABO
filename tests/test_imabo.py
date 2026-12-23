@@ -988,3 +988,20 @@ class TestBaselines:
             served += 1
         assert served > 0
 
+
+
+@pytest.mark.parametrize(
+    "beta,mu_star_is_one,exponent",
+    [
+        (0.5, False, 0.25),  # beta < 1, mu* < 1: t**(beta/2)
+        (0.5, True, 1 / 3),  # beta < 1, mu* = 1: t**(beta/(beta+1))
+        (1.0, False, 0.5),  # beta = 1: sqrt(t) whatever mu*
+        (1.0, True, 0.5),
+        (2.0, False, 2 / 3),  # beta >= 1: t**(beta/(beta+1)), above 1/2
+    ],
+)
+def test_ucb_air_arm_increasing_rule(beta, mu_star_is_one, exponent):
+    """K(t) follows Wang, Audibert & Munos (2008): beta is the reservoir's tail index."""
+    algo = UCBAIR({"a": {"lower": 0.0, "upper": 1.0}}, beta=beta, mu_star_is_one=mu_star_is_one)
+    for t in (10, 1000, 100000):
+        assert algo._target_num_arms(t) == max(1, math.ceil(t**exponent))

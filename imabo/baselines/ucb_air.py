@@ -5,23 +5,26 @@ tail satisfies  P(mu >= mu* - x) = Theta(x^beta)  near the top (the beta-
 regularity used throughout the IMAB literature).  It has two moving parts:
 
   1. Arm-Increasing Rule (AIR).  Rather than reveal all (infinitely many) arms,
-     keep an *active set* whose size grows with time:
+     keep an *active set* whose size grows with time (Wang et al. 2008, Sec. 3):
 
-         K(t) = ceil( t ** (beta / (beta + 1)) )      if beta < 1
-         K(t) = ceil( t ** (1 / 2) )                   if beta >= 1
+         K(t) = ceil( t ** (beta / 2) )               if beta < 1 and mu* < 1
+         K(t) = ceil( t ** (beta / (beta + 1)) )      otherwise
 
-     (For beta >= 1 the optimal exponent saturates at 1/2 -- drawing arms faster
-     buys nothing because near-optimal arms are common.)  Whenever the current
-     step index t makes K(t) exceed the number of arms already drawn, we draw a
-     fresh arm uniformly from the reservoir and add it to the active set.
+     Here beta is the tail index of the reservoir, NOT the exponent of IMOSS's
+     schedule t**beta: beta = 1 gives K(t) = ceil(sqrt(t)), and the exponent
+     grows with beta (2/3 for beta = 2).  Whenever the current step index t
+     makes K(t) exceed the number of arms already drawn, we draw a fresh arm
+     uniformly from the reservoir and add it to the active set.
 
-  2. UCB index on the active set.  Among the active arms, pull the one maximising
-     an anytime UCB1 bound
+  2. UCB-V index on the active set.  Among the active arms, pull the one
+     maximising the variance-aware bound
 
-         mu_hat_i + sqrt( 2 * log(t) / n_i ) .
+         mu_hat_i + sqrt( 2 * var_i * E_t / n_i ) + 3 * E_t / n_i ,
+         E_t = min( log t, 2 * log(10 * log t) ),
 
-     A never-pulled active arm has an infinite index, so a newly drawn arm is
-     always tried once immediately -- this is how AIR injects breadth.
+     with var_i the empirical variance of arm i.  A never-pulled active arm is
+     pulled first, so a newly drawn arm is always tried once immediately --
+     this is how AIR injects breadth.
 
 Same generator-based interface as the other baselines (suggest / observe /
 best_config).  Rewards are assumed already normalised to [0, 1] by the caller;
@@ -82,11 +85,14 @@ class UCBAIR:
         """
         Args:
             search_space: repo-style search-space dict.
-            beta: reservoir tail exponent.  K(t) = ceil(t**(beta/(beta+1))) for
-                beta < 1, else ceil(sqrt(t)).  beta=1 is the neutral default
-                (uniform-ish reservoir), matching the toy setting where the
-                true tail exponent is unknown.
-            ucb_c: multiplier on the UCB bonus sqrt(2 log t / n).
+            beta: tail index of the reservoir, P(mu >= mu* - x) = Theta(x^beta).
+                It is not IMOSS's schedule exponent.  K(t) = ceil(t**(beta/2))
+                if beta < 1 and not mu_star_is_one, else
+                ceil(t**(beta/(beta+1))).  beta=1 is the neutral default
+                (uniform-ish reservoir) and gives K(t) = ceil(sqrt(t)) whatever
+                mu_star_is_one.
+            mu_star_is_one: whether the best mean of the reservoir is 1.  It
+                changes K(t) only when beta < 1.
             seed: RNG seed for drawing reservoir arms.
         """
         # A dict, a suggestion function, or a ready-made SearchSpace: the same forms
@@ -189,11 +195,11 @@ class UCBAIR:
 
 
 class MOSSAIR(UCBAIR):
-    """AIR schedule (same as UCB-AIR) but with the MOSS index instead of UCB1.
+    """AIR schedule (same as UCB-AIR) but with the MOSS index instead of UCB-V.
 
     This isolates the *index* choice: MOSSAIR and UCBAIR draw arms on the
     identical arm-increasing schedule K(t), so any performance difference is
-    attributable to MOSS-anytime vs the UCB1 bonus, not to how fast the active
+    attributable to MOSS-anytime vs the UCB-V bonus, not to how fast the active
     set grows.  The MOSS bonus is an O(1) radius calibrated for rewards in
     [0, 1] (same assumption the toy harness enforces by normalising).
     """

@@ -91,6 +91,10 @@ DATA_FOLDER = Path(__file__).parent / "data" / DATA_NAME
 RESULT_FOLDER = Path(__file__).parent.parent / "results" / DATA_NAME
 RESULT_FOLDER.mkdir(parents=True, exist_ok=True)
 BETA = 0.5
+# UCB-AIR's beta is the tail index of the reservoir, not the exponent BETA of
+# IMOSS's schedule. With mu_star_is_one=True (the default), 0.5 gives
+# K(t) = ceil(t**(1/3)): the setting of the published runs. Tail index 1 gives sqrt(t).
+UCB_AIR_TAIL_INDEX = 0.5
 
 
 class Algorithm(Enum):
@@ -243,7 +247,7 @@ def build_optimizer(
     elif algorithm == Algorithm.OPTUNA:
         return OptunaBandit(search_space=SEARCH_SPACE, k=optuna_k, seed=seed)
     elif algorithm == Algorithm.UCB_AIR:
-        return UCBAIR(search_space=SEARCH_SPACE, beta=beta, seed=seed)
+        return UCBAIR(search_space=SEARCH_SPACE, beta=UCB_AIR_TAIL_INDEX, seed=seed)
     elif algorithm == Algorithm.HIER_MAB:
         # Hier-MAB needs each axis as an explicit finite set: n_points=11
         # discretizes temperature to linspace(0, 1, 11); top_k (10 integer
